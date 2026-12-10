@@ -4,11 +4,19 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 class ApiConfig {
+  static const String _envBaseUrl = String.fromEnvironment('API_BASE_URL');
+
   /// Base URL backend.
+  /// - Jika `--dart-define=API_BASE_URL=...` diisi, gunakan nilai tersebut.
   /// - Di Web / Windows / macOS / Linux: `http://localhost:5001/api`
   /// - Di Emulator Android: `http://10.0.2.2:5001/api`
   /// - Di Real Device / LAN: ganti dengan IP laptop
   static String get baseUrl {
+    if (_envBaseUrl.isNotEmpty) {
+      return _envBaseUrl.endsWith('/')
+          ? _envBaseUrl.substring(0, _envBaseUrl.length - 1)
+          : _envBaseUrl;
+    }
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       return 'http://10.0.2.2:5001/api';
     }
