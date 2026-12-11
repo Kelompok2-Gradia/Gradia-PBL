@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../../models/assignment_model.dart';
@@ -507,6 +508,7 @@ class _DetailTugasSheetState extends State<_DetailTugasSheet> {
   final _notesController = TextEditingController();
 
   String? _selectedFileName;
+  Uint8List? _selectedFileBytes;
   bool _isSubmitting = false;
   bool _isFormOpen = false;
 
@@ -538,17 +540,22 @@ class _DetailTugasSheetState extends State<_DetailTugasSheet> {
       allowedExtensions: ['pdf', 'zip', 'rar', 'doc', 'docx', 'png', 'jpg'],
     );
     if (files.isEmpty) return;
+    final picked = files.first;
+    final bytes = await picked.readAsBytes();
+    if (!mounted) return;
     setState(() {
-      _selectedFileName = files.first.name;
+      _selectedFileName = picked.name;
+      _selectedFileBytes = bytes;
     });
   }
 
   Future<void> _submit() async {
     final link = _urlController.text.trim();
-    final file = _selectedFileName;
+    final fileName = _selectedFileName;
+    final fileBytes = _selectedFileBytes;
     final notes = _notesController.text.trim();
 
-    if (link.isEmpty && file == null) {
+    if (link.isEmpty && (fileBytes == null || fileBytes.isEmpty)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Masukkan tautan tugas atau unggah dokumen lampiran.'),
@@ -559,13 +566,11 @@ class _DetailTugasSheetState extends State<_DetailTugasSheet> {
 
     setState(() => _isSubmitting = true);
     try {
-      final fileOrUrl = file != null && file.isNotEmpty
-          ? (link.isNotEmpty ? '$link ($file)' : file)
-          : link;
-
       await AssignmentService.submitAssignment(
         assignmentId: widget.tugas.id,
-        fileUrl: fileOrUrl,
+        fileBytes: fileBytes,
+        fileName: fileName,
+        fileUrl: link,
         notes: notes,
       );
 
@@ -886,8 +891,10 @@ class _DetailTugasSheetState extends State<_DetailTugasSheet> {
                       ),
                       if (_selectedFileName != null)
                         InkWell(
-                          onTap: () =>
-                              setState(() => _selectedFileName = null),
+                          onTap: () => setState(() {
+                            _selectedFileName = null;
+                            _selectedFileBytes = null;
+                          }),
                           child: const Icon(Icons.close_rounded,
                               size: 18, color: _grey),
                         ),
