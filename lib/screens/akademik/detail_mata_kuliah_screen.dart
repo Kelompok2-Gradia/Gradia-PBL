@@ -1,12 +1,57 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../app_colors.dart';
 import '../../models/grade_model.dart';
+import '../../services/grade_service.dart';
+import '../../services/realtime_service.dart';
 import 'detail_penilaian_screen.dart';
 import 'nilai_akademik_screen.dart';
 
-class DetailMataKuliahScreen extends StatelessWidget {
+class DetailMataKuliahScreen extends StatefulWidget {
   final MataKuliah mk;
   const DetailMataKuliahScreen({super.key, required this.mk});
+
+  @override
+  State<DetailMataKuliahScreen> createState() => _DetailMataKuliahScreenState();
+}
+
+class _DetailMataKuliahScreenState extends State<DetailMataKuliahScreen> {
+  late MataKuliah _mk;
+  StreamSubscription<RealtimeEvent>? _realtimeSub;
+
+  @override
+  void initState() {
+    super.initState();
+    _mk = widget.mk;
+    _realtimeSub = RealtimeService.events.listen((event) {
+      if (event.event == 'grades_updated' ||
+          event.event == 'grade_review_updated') {
+        _refreshCourse();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _realtimeSub?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _refreshCourse() async {
+    if (_mk.classId <= 0) return;
+    try {
+      final grades = await GradeService.getGrades();
+      final matched = grades.cast<GradeCourseModel?>().firstWhere(
+            (c) => c?.classId == _mk.classId,
+            orElse: () => null,
+          );
+      if (matched != null && mounted) {
+        setState(() {
+          _mk = MataKuliah.fromGradeCourse(matched);
+        });
+      }
+    } catch (_) {}
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +71,7 @@ class DetailMataKuliahScreen extends StatelessWidget {
                         size: 18, color: AppColors.ink),
                   ),
                   Expanded(
-                    child: Text(mk.namaPendek,
+                    child: Text(_mk.namaPendek,
                         style: const TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.w700,
@@ -44,7 +89,7 @@ class DetailMataKuliahScreen extends StatelessWidget {
                       color: AppColors.ink)),
               const SizedBox(height: 12),
               _penilaianList(context),
-              if (mk.aiFeedback != null && mk.aiFeedback!.isNotEmpty) ...[
+              if (_mk.aiFeedback != null && _mk.aiFeedback!.isNotEmpty) ...[
                 const SizedBox(height: 24),
                 const Text(
                   'Evaluasi AI (OBE)',
@@ -82,13 +127,13 @@ class DetailMataKuliahScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: [
-              Text('${mk.persen}%',
+              Text('${_mk.persen}%',
                   style: const TextStyle(
                       color: Colors.white,
                       fontSize: 40,
                       fontWeight: FontWeight.w700)),
               const SizedBox(width: 6),
-              Text(mk.huruf,
+              Text(_mk.huruf,
                   style: const TextStyle(
                       color: Colors.white,
                       fontSize: 20,
@@ -99,7 +144,7 @@ class DetailMataKuliahScreen extends StatelessWidget {
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
             child: LinearProgressIndicator(
-              value: (mk.persen / 100).clamp(0.0, 1.0),
+              value: (_mk.persen / 100).clamp(0.0, 1.0),
               minHeight: 8,
               backgroundColor: const Color(0x40FFFFFF),
               valueColor: const AlwaysStoppedAnimation(Colors.white),
@@ -111,9 +156,9 @@ class DetailMataKuliahScreen extends StatelessWidget {
   }
 
   Widget _penilaianList(BuildContext context) {
-    final tugasScore = mk.tugas != null ? '${mk.tugas!.toStringAsFixed(0)} / 100' : 'Belum dinilai';
-    final utsScore = mk.uts != null ? '${mk.uts!.toStringAsFixed(0)} / 100' : 'Belum dinilai';
-    final uasScore = mk.uas != null ? '${mk.uas!.toStringAsFixed(0)} / 100' : 'Belum dinilai';
+    final tugasScore = _mk.tugas != null ? '${_mk.tugas!.toStringAsFixed(0)} / 100' : 'Belum dinilai';
+    final utsScore = _mk.uts != null ? '${_mk.uts!.toStringAsFixed(0)} / 100' : 'Belum dinilai';
+    final uasScore = _mk.uas != null ? '${_mk.uas!.toStringAsFixed(0)} / 100' : 'Belum dinilai';
 
     return Container(
       decoration: BoxDecoration(
@@ -126,34 +171,34 @@ class DetailMataKuliahScreen extends StatelessWidget {
         children: [
           _PenilaianRow(
             'Tugas Terstruktur',
-            'Tugas · $tugasScore (Bobot 30%)',
+            'Tugas · $tugasScore (Bobot ${_mk.weightTugas}%)',
             onTap: () => _openDetailPenilaian(
               context,
               'Tugas Terstruktur',
-              mk.tugas,
-              mk.tugasItems,
+              _mk.tugas,
+              _mk.tugasItems,
             ),
           ),
           const Divider(height: 1, color: AppColors.border),
           _PenilaianRow(
             'Ujian Tengah Semester (UTS)',
-            'Ujian · $utsScore (Bobot 35%)',
+            'Ujian · $utsScore (Bobot ${_mk.weightUts}%)',
             onTap: () => _openDetailPenilaian(
               context,
               'UTS',
-              mk.uts,
-              mk.utsItems,
+              _mk.uts,
+              _mk.utsItems,
             ),
           ),
           const Divider(height: 1, color: AppColors.border),
           _PenilaianRow(
             'Ujian Akhir Semester (UAS)',
-            'Ujian · $uasScore (Bobot 35%)',
+            'Ujian · $uasScore (Bobot ${_mk.weightUas}%)',
             onTap: () => _openDetailPenilaian(
               context,
               'UAS',
-              mk.uas,
-              mk.uasItems,
+              _mk.uas,
+              _mk.uasItems,
             ),
           ),
         ],
@@ -170,10 +215,10 @@ class DetailMataKuliahScreen extends StatelessWidget {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => DetailPenilaianScreen(
-          classId: mk.classId,
-          judul: '$component · ${mk.namaPendek}',
+          classId: _mk.classId,
+          judul: '$component · ${_mk.namaPendek}',
           nilaiAwal: score,
-          komentarAwal: mk.aiFeedback,
+          komentarAwal: _mk.aiFeedback,
           questionItems: items,
         ),
       ),
@@ -209,7 +254,7 @@ class DetailMataKuliahScreen extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            mk.aiFeedback!,
+            _mk.aiFeedback!,
             style: const TextStyle(
               fontSize: 13,
               height: 1.5,

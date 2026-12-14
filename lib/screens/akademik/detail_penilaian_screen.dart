@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../app_colors.dart';
 import '../../models/grade_model.dart';
 import '../../services/grade_service.dart';
+import '../../services/realtime_service.dart';
 import '../../widgets/common.dart';
 import '../review/ajukan_review_screen.dart';
 
@@ -35,6 +37,7 @@ class _DetailPenilaianScreenState extends State<DetailPenilaianScreen> {
   late List<QuestionGradeItem> _items;
   List<Map<String, dynamic>> _reviews = [];
   bool _isLoadingReviews = false;
+  StreamSubscription<RealtimeEvent>? _realtimeSub;
 
   @override
   void initState() {
@@ -43,12 +46,24 @@ class _DetailPenilaianScreenState extends State<DetailPenilaianScreen> {
     _komentar = widget.komentarAwal;
     _items = List<QuestionGradeItem>.from(widget.questionItems);
 
-    if (_score == null && widget.classId > 0) {
-      _loadGrade();
-    }
     if (widget.classId > 0) {
+      _loadGrade(silent: _score != null);
       _loadReviews();
     }
+
+    _realtimeSub = RealtimeService.events.listen((event) {
+      if (event.event == 'grades_updated') {
+        _loadGrade(silent: true);
+      } else if (event.event == 'grade_review_updated') {
+        _loadReviews();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _realtimeSub?.cancel();
+    super.dispose();
   }
 
   Future<void> _loadReviews() async {
@@ -93,11 +108,13 @@ class _DetailPenilaianScreenState extends State<DetailPenilaianScreen> {
     }
   }
 
-  Future<void> _loadGrade() async {
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
+  Future<void> _loadGrade({bool silent = false}) async {
+    if (!silent) {
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+      });
+    }
 
     try {
       final grades = await GradeService.getGrades();
@@ -141,7 +158,9 @@ class _DetailPenilaianScreenState extends State<DetailPenilaianScreen> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _errorMessage = e.toString();
+          if (!silent) {
+            _errorMessage = e.toString();
+          }
           _isLoading = false;
         });
       }

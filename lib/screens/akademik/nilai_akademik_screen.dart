@@ -304,6 +304,9 @@ class MataKuliah {
   final String? semester;
   final String? academicYear;
   final String? aiFeedback;
+  final int weightTugas;
+  final int weightUts;
+  final int weightUas;
   final List<QuestionGradeItem> tugasItems;
   final List<QuestionGradeItem> utsItems;
   final List<QuestionGradeItem> uasItems;
@@ -324,6 +327,9 @@ class MataKuliah {
     this.semester,
     this.academicYear,
     this.aiFeedback,
+    this.weightTugas = 25,
+    this.weightUts = 35,
+    this.weightUas = 40,
     this.tugasItems = const [],
     this.utsItems = const [],
     this.uasItems = const [],
@@ -346,6 +352,9 @@ class MataKuliah {
       semester: 'Semester ${g.semester}',
       academicYear: g.academicYear,
       aiFeedback: g.aiFeedback,
+      weightTugas: g.weightTugas,
+      weightUts: g.weightUts,
+      weightUas: g.weightUas,
       tugasItems: g.tugasItems,
       utsItems: g.utsItems,
       uasItems: g.uasItems,

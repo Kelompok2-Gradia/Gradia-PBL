@@ -48,6 +48,9 @@ class GradeCourseModel {
   final String letterGrade;
   final String gradeStatus;
   final String? aiFeedback;
+  final int weightTugas;
+  final int weightUts;
+  final int weightUas;
   final List<QuestionGradeItem> tugasItems;
   final List<QuestionGradeItem> utsItems;
   final List<QuestionGradeItem> uasItems;
@@ -71,6 +74,9 @@ class GradeCourseModel {
     required this.letterGrade,
     required this.gradeStatus,
     this.aiFeedback,
+    this.weightTugas = 25,
+    this.weightUts = 35,
+    this.weightUas = 40,
     this.tugasItems = const [],
     this.utsItems = const [],
     this.uasItems = const [],
@@ -121,10 +127,20 @@ class GradeCourseModel {
       letterGrade: json['letter_grade']?.toString() ?? 'B',
       gradeStatus: json['grade_status']?.toString() ?? 'Tersimpan',
       aiFeedback: json['ai_feedback']?.toString(),
+      weightTugas: _parseWeight(json['weights'], 'tugas', 25),
+      weightUts: _parseWeight(json['weights'], 'uts', 35),
+      weightUas: _parseWeight(json['weights'], 'uas', 40),
       tugasItems: _parseItems(json['question_items'], 'tugas'),
       utsItems: _parseItems(json['question_items'], 'uts'),
       uasItems: _parseItems(json['question_items'], 'uas'),
     );
+  }
+
+  static int _parseWeight(dynamic rawWeights, String key, int fallback) {
+    if (rawWeights is! Map) return fallback;
+    final val = rawWeights[key];
+    if (val is num) return val.round();
+    return int.tryParse(val?.toString() ?? '') ?? fallback;
   }
 
   static List<QuestionGradeItem> _parseItems(dynamic rawMap, String key) {
